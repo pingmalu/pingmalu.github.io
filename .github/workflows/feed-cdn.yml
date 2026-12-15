@@ -1,0 +1,80 @@
+name: 发布 RSS 到 jsDelivr
+
+# 构建 Jekyll 后把渲染好的 feed.xml 推到 rss 分支，
+# 由 jsDelivr 公共 CDN 免费分发，替代七牛 CDN 的 /feed.xml 流量：
+#   https://cdn.jsdelivr.net/gh/pingmalu/pingmalu.github.io@rss/feed.xml
+# 老地址 http://git.malu.me/feed.xml 请在七牛控制台配 301 跳到上面地址。
+# 也可手动在 Actions 页触发 workflow_dispatch 补发一次。
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "_posts/**"
+      - "feed.xml"
+      - "_config.yml"
+      - "_layouts/**"
+      - "_includes/**"
+      - ".github/workflows/feed-cdn.yml"
+      - ".github/scripts/publish_feed.sh"
+  workflow_dispatch:
+
+concurrency:
+  group: feed-cdn
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish-feed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Ruby 与 Jekyll（与 GitHub Pages 同版本线）
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.1"
+          bundler-cache: false
+
+      - name: 安装 github-pages gem
+        run: gem install github-pages --no-document
+
+      - name: 构建站点
+        run: bundle exec jekyll build --destination _site 2>/dev/null || jekyll build --destination _site
+
+      - name: 校验渲染结果
+        run: |
+          python3 - <<'PY'
+          import os, xml.etree.ElementTree as ET
+          path = "_site/feed.xml"
+          raw = open(path, encoding="utf-8").read()
+          assert "{{" not in raw and "{%" not in raw, "feed.xml 未正确渲染（还有 Liquid 标记）"
+          root = ET.parse(path).getroot()
+          items = root.findall("./channel/item")
+          assert items, "feed.xml 没有 item"
+          descs = [len(i.findtext("description") or "") for i in items]
+          size = os.path.getsize(path)
+          print(f"items={len(items)} size={size}B max_desc_chars={max(descs)}")
+          assert size < 100_000, f"feed.xml 过大（{size}B），检查是否又变成全文版"
+          PY
+
+      - name: 发布渲染产物到 rss 分支
+        run: bash .github/scripts/publish_feed.sh _site/feed.xml rss
+
+      - name: 刷新 jsDelivr 缓存并自检
+        run: |
+          curl -fsS "https://purge.jsdelivr.net/gh/pingmalu/pingmalu.github.io@rss/feed.xml" || echo "::warning::purge 失败，将等待 jsDelivr 自然过期（约 12 小时）"
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "https://cdn.jsdelivr.net/gh/pingmalu/pingmalu.github.io@rss/feed.xml" -o /tmp/feed_check.xml && grep -q "<item>" /tmp/feed_check.xml; then
+              echo "jsDelivr 已可读到渲染后的 feed.xml："
+              head -c 300 /tmp/feed_check.xml
+              exit 0
+            fi
+            echo "第 $i 次尝试未读到新版，等待 10 秒…" >&2
+            sleep 10
+          done
+          echo "::warning::jsDelivr 尚未返回新版，可能只是传播延迟，不视为发布失败"
