@@ -1,13 +1,12 @@
 ---
 layout: null
 ---
-{% assign site_url = site.url | default: "https://pingmalu.github.io" %}
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>{{ site.name | xml_escape }}</title>
     <description>{{ site.description | xml_escape }}</description>
-    <link>{{ site_url }}</link>
+    <link>{{ site.url | default: "https://pingmalu.github.io" }}</link>
     <atom:link href="https://cdn.jsdelivr.net/gh/pingmalu/pingmalu.github.io@rss/feed.xml" rel="self" type="application/rss+xml" />
     <language>zh-CN</language>
     <lastBuildDate>{{ site.time | date: "%a, %d %b %Y %H:%M:%S %z" }}</lastBuildDate>
@@ -18,8 +17,8 @@ layout: null
         <title>{{ post.title | xml_escape }}</title>
         <description>{{ post.excerpt | strip_html | strip_newlines | truncate: 300 | xml_escape }}</description>
         <pubDate>{{ post.date | date: "%a, %d %b %Y %H:%M:%S %z" }}</pubDate>
-        <link>{{ site_url }}{{ post.url }}</link>
-        <guid isPermaLink="true">{{ site_url }}{{ post.url }}</guid>
+        <link>{{ site.url | default: "https://pingmalu.github.io" }}{{ post.url }}</link>
+        <guid isPermaLink="true">{{ site.url | default: "https://pingmalu.github.io" }}{{ post.url }}</guid>
       </item>
     {% endfor %}
   </channel>

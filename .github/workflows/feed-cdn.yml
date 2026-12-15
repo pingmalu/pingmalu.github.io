@@ -53,6 +53,7 @@ jobs:
           path = "_site/feed.xml"
           raw = open(path, encoding="utf-8").read()
           assert "{{" not in raw and "{%" not in raw, "feed.xml 未正确渲染（还有 Liquid 标记）"
+          assert raw.startswith('<?xml'), "XML 声明必须在文件第一字节（前面不能有空行）"
           root = ET.parse(path).getroot()
           items = root.findall("./channel/item")
           assert items, "feed.xml 没有 item"
