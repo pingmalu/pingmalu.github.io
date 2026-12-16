@@ -1,2 +1,5 @@
 *.md text eol=lf
 *.bat text eol=crlf
+*.sh text eol=lf
+static/**/*.js text eol=lf
+static/*.css text eol=lf

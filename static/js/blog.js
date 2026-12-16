@@ -1,0 +1,195 @@
+(() => {
+  const byId = id => document.getElementById(id)
+  const menu = byId('menu2')
+  const more = menu.querySelector('.more')
+  const input = byId('inpt_search')
+  const panel = byId('search_result')
+  let index, searchId = 0
+  function toggle(open) {
+    menu.classList.toggle('open', open)
+    more.setAttribute('aria-expanded', open)
+  }
+  more.onclick = () => toggle(!menu.classList.contains('open'))
+  more.onkeydown = event => {
+    if (event.key === 'Enter' || event.key === ' ') more.click()
+  }
+  const hideNav = byId('hideNav')
+  hideNav.onclick = () => {
+    close()
+    toggle(false)
+    menu.hidden = !menu.hidden
+    hideNav.setAttribute('aria-expanded', !menu.hidden)
+  }
+  const scrollbar = byId('scrollbar')
+  let hoverTimer, animation
+  function stopScroll() {
+    clearInterval(hoverTimer)
+    cancelAnimationFrame(animation)
+  }
+  document.addEventListener('mousemove', event => {
+    scrollbar.classList.toggle('near', event.clientX > scrollbar.getBoundingClientRect().left - 100)
+  })
+  window.addEventListener('blur', stopScroll)
+  window.addEventListener('wheel', stopScroll, { passive: true })
+  for (const [button, direction] of [[byId('up'), -1], [byId('down'), 1]]) {
+    button.onpointerenter = event => {
+      if (event.pointerType !== 'mouse') return
+      stopScroll()
+      hoverTimer = setInterval(() => scrollBy(0, direction), 10)
+    }
+    button.onpointerleave = () => clearInterval(hoverTimer)
+    button.onclick = () => {
+      stopScroll()
+      const start = performance.now()
+      const from = scrollY
+      const end = direction < 0 ? 0 : document.documentElement.scrollHeight - innerHeight
+      function step(now) {
+        const t = Math.min(1, Math.max(0, now - start) / 400)
+        scrollTo(0, from + (end - from) * (1 - Math.cos(Math.PI * t)) / 2)
+        if (t < 1) animation = requestAnimationFrame(step)
+      }
+      animation = requestAnimationFrame(step)
+    }
+  }
+
+  const label = byId('m_search')
+  const list = byId('search_nei')
+  const status = byId('search_status')
+  const queryKey = 'blog-search-query'
+  const positionKey = 'blog-search-position'
+  let position, drag, moved
+  try {
+    input.value = localStorage.getItem(queryKey) || ''
+    const saved = JSON.parse(localStorage.getItem(positionKey))
+    if (Number.isFinite(saved?.left) && Number.isFinite(saved?.top)) position = saved
+  } catch {}
+  label.classList.toggle('active', !!input.value)
+  function placePanel() {
+    if (!position || panel.hidden) return
+    const root = document.documentElement
+    const left = Math.max(0, Math.min(position.left, root.clientWidth - panel.offsetWidth))
+    const top = Math.max(0, Math.min(position.top, root.clientHeight - panel.offsetHeight))
+    Object.assign(panel.style, { left: left + 'px', top: top + 'px', right: 'auto' })
+  }
+  window.addEventListener('resize', placePanel)
+  panel.onpointerdown = event => {
+    moved = false
+    if (!event.isPrimary || event.button !== 0 || event.target.closest('button')) return
+    if (list.contains(event.target) && (event.pointerType !== 'mouse' ||
+        event.clientX >= list.getBoundingClientRect().left + list.clientWidth)) return
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
+      left: panel.offsetLeft, top: panel.offsetTop }
+    event.target.setPointerCapture(event.pointerId)
+  }
+  panel.ondragstart = event => event.preventDefault()
+  panel.onpointermove = event => {
+    if (event.pointerId !== drag?.id) return
+    const dx = event.clientX - drag.x
+    const dy = event.clientY - drag.y
+    if (!moved && Math.max(Math.abs(dx), Math.abs(dy)) < 4) return
+    moved = true
+    position = { left: drag.left + dx, top: drag.top + dy }
+    placePanel()
+  }
+  panel.onlostpointercapture = event => {
+    if (event.pointerId !== drag?.id) return
+    drag = null
+    if (moved) {
+      position = { left: panel.offsetLeft, top: panel.offsetTop }
+      try { localStorage.setItem(positionKey, JSON.stringify(position)) } catch {}
+    }
+  }
+  panel.addEventListener('click', event => {
+    if (moved && event.detail) event.preventDefault()
+  }, true)
+
+  function close(clear = false) {
+    searchId++
+    if (clear) {
+      input.value = ''
+      try { localStorage.removeItem(queryKey) } catch {}
+    }
+    input.blur()
+    panel.hidden = true
+    list.replaceChildren()
+    label.classList.toggle('active', !!input.value)
+  }
+  byId('clear_search').onclick = () => close(true)
+  document.addEventListener('pointerdown', event => {
+    if (!byId('search_body').contains(event.target)) close()
+    if (!menu.contains(event.target)) toggle(false)
+  })
+  let lastS = -Infinity
+  document.addEventListener('keydown', event => {
+    if (event.isComposing) return
+    if (event.key === 'Escape') {
+      close(true)
+      toggle(false)
+    }
+    if (event.key === 'Enter' && event.target === input) list.querySelector('a')?.click()
+    if (event.key === 'ArrowDown' && event.target === input) list.querySelector('a')?.focus()
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+        event.key.toLowerCase() !== 's' || event.target.isContentEditable ||
+        event.target.closest('input, textarea, select')) {
+      lastS = -Infinity
+      return
+    }
+    if (event.timeStamp - lastS <= 300) {
+      event.preventDefault()
+      if (menu.hidden) hideNav.click()
+      input.focus({ preventScroll: true })
+      lastS = -Infinity
+    } else lastS = event.timeStamp
+  })
+  label.onmouseenter = () => input.focus({ preventScroll: true })
+  input.onblur = () => {
+    if (!input.value) label.classList.remove('active')
+  }
+  input.oninput = () => {
+    try {
+      if (input.value.trim()) localStorage.setItem(queryKey, input.value)
+      else localStorage.removeItem(queryKey)
+    } catch {}
+    search()
+  }
+  input.onfocus = () => {
+    if (panel.hidden) search()
+  }
+
+  async function search() {
+    const id = ++searchId
+    toggle(false)
+    label.classList.add('active')
+    const query = input.value.trim().toLowerCase()
+    panel.hidden = !query
+    list.replaceChildren()
+    list.scrollTop = 0
+    if (!query) return
+    placePanel()
+    status.textContent = '正在搜索…'
+    try {
+      index ??= assets.search().then(rows => rows.map(row => ({
+        ...row, name: row.title.toLowerCase(), body: row.text.toLowerCase()
+      })))
+      const rows = await index
+      if (id !== searchId) return
+      const matches = rows.filter(r => r.name.includes(query) || r.body.includes(query))
+        .sort((a,b) => b.name.includes(query) - a.name.includes(query))
+      status.textContent = matches.length ? '搜索结果 · ' + matches.length : '没有找到相关笔记'
+      for (const row of matches) {
+        const a = document.createElement('a')
+        a.href = row.url
+        a.textContent = row.title
+        const summary = document.createElement('small')
+        const offset = Math.max(0, row.body.indexOf(query) - 24)
+        summary.textContent = row.date + ' · ' + row.text.slice(offset, offset + 85)
+        a.append(summary)
+        list.append(a)
+      }
+    } catch {
+      index = null
+      if (id !== searchId) return
+      status.textContent = '索引加载失败，请重新输入重试'
+    }
+  }
+})()

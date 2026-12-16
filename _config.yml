@@ -9,7 +9,7 @@ name: 萌马笔记
 description: 
 
 # URL of your avatar or profile pic (you could use your GitHub profile pic)
-avatar: /images/ml.png
+avatar: /static/images/ml.png
 
 #
 # Flags below are optional
@@ -57,7 +57,7 @@ permalink: /:title/
 
 # The release of Jekyll Now that you're using
 #version: v1.1.0
-version: v4.3.3
+version: v4.4.1
 
 # Set the Sass partials directory, as we're using @imports
 sass:
@@ -72,6 +72,11 @@ plugins:
 exclude:
     - Gemfile
     - Gemfile.lock
+    - style.scss
+    - images
+    - favicon.ico
+    - vendor
+    - start.bat
     - LICENSE
     - README.md
 paginate: 10
@@ -80,4 +85,4 @@ paginate_path: "page:num"
 #theme: jekyll-theme-cayman
 
 port:    11122
-host:    0.0.0.0
+host:    127.0.0.1

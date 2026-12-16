@@ -1,6 +1,6 @@
 name: 刷新七牛镜像与 CDN
 
-# 在 GitHub Pages 的 pages-build-deployment 成功后再清理七牛镜像并刷新 CDN。
+# 在 GitHub Pages 的 Publish blog 成功后再清理七牛镜像并刷新 CDN。
 # 替代原来的 GitHub Webhook（https://m1.malu.me/Qiniu/githubhook）。
 # 按本次部署对应提交删除七牛 Bucket pingmalu-github-io 里的对象，再刷新 http://git.malu.me。
 # 密钥放在仓库 Settings → Secrets and variables → Actions：
@@ -10,7 +10,7 @@ name: 刷新七牛镜像与 CDN
 on:
   workflow_run:
     workflows:
-      - pages-build-deployment
+      - Publish blog
     types:
       - completed
     branches:

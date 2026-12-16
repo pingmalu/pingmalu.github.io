@@ -3,11 +3,11 @@ _site
 .jekyll
 .bundle
 .sass-cache
-Gemfile
-Gemfile.lock
 node_modules
 package.json
 .idea
 .obsidian
 .vscode
 __pycache__
+vendor/
+.jekyll-cache/

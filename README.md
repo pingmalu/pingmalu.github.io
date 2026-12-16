@@ -1,7 +1,20 @@
-# 本地运行
+# 萌马笔记
 
-	jekyll serve
+## 本地运行
 
+Windows x64 安装 Ruby 3.4 并确保 ruby 和 curl.exe 在 PATH 中。双击 start.bat，打开 http://127.0.0.1:11122/ 。首次启动从 RubyGems 下载锁定的依赖到 vendor/preview，不要求安装 MSYS2。修改文章、布局或静态文件后自动重建，刷新浏览器即可。按 Ctrl+C 停止。只构建可执行 ruby _preview.rb --build。
+
+Linux 使用 Ruby 3.4，依次运行 bundle install 和 bundle exec jekyll serve。站点在域名根目录发布。
+
+## 发布与缓存
+
+1. 首次发布在仓库 Settings → Pages → Build and deployment → Source 选择 GitHub Actions，允许 Actions 创建标签和部署 Pages。
+2. 推送 master 后，Publish blog 遍历上次发布后的主线提交。每次 static/ 改动或文章导致搜索索引变化时生成一个上海日期标签，例如 20261216、20261216-1、20261216-2。合并提交按合入主线时的差异计算。其他修改复用上次标签。
+3. master 的 static/search.json 是 Liquid 模板。标签指向以源提交为父提交的发布快照，里面是渲染好的 JSON。生成的 HTML 固定引用对应标签。不要删除已发布的标签，旧页面仍可能引用。
+4. 本机和常用局域网地址直接读取本站 static/。公网资源按 _includes/assets.js 中的镜像顺序逐个尝试，每次限时 4.5 秒，全部失败后回源。镜像需支持 /gh/pingmalu/pingmalu.github.io@标签/static/ 路径及跨域读取。JS 和 CSS 校验 SHA-384。仅内联 _includes/critical.css 中的首屏样式，按页面类型区分列表和正文。static/style.css 和 static/menu.css 并行加载，按此顺序生效。搜索首次输入时才下载索引。
+5. RSS 独立发布到 rss 分支。七牛刷新任务在 Publish blog 成功后触发。文章或静态版本变化时刷新文章页和分页，需配置既有七牛密钥。
+
+以下为原模板说明，启动与发布以本文上方为准。
 
 # Jekyll Now
 

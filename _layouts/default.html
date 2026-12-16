@@ -1,42 +1,47 @@
-<!DOCTYPE html>
-<html>
-  <head>
-    <title>{% if page.title %}{{ page.title }} – {% endif %}{{ site.name }}</title>
-    {% include meta.html %}
-    <!--[if lt IE 9]>
-      <script src="http://html5shiv.googlecode.com/svn/trunk/html5.js"></script>
-    <![endif]-->
-    <link rel="stylesheet" type="text/css" href="{{ site.baseurl }}/style.css" />
-    <link rel="alternate" type="application/rss+xml" title="{{ site.name }}" href="https://cdn.jsdelivr.net/gh/pingmalu/pingmalu.github.io@rss/feed.xml" />
-  </head>
-  <body>
-    <div class="wrapper-masthead">
-      <div class="container">
-        <header class="masthead clearfix">
-          <a href="{{ site.baseurl }}/" class="site-avatar"><img src="{{ site.avatar }}" /></a>
-          <div class="site-info">
-            <h1 class="site-name"><a href="{{ site.baseurl }}/">{{ site.name }}</a></h1>
-          </div>
-          <nav>
-            <a href="{{ site.baseurl }}/">Blog</a>
-            <a href="{{ site.baseurl }}/about">About</a>
-          </nav>
-        </header>
-      </div>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  {% include meta.html %}
+  <title>{% if page.title %}{{ page.title | escape }} – {% endif %}{{ site.name }}</title>
+  <script>!function(){var p;try{p=localStorage.getItem('lab-theme')}catch(e){}if(p!=='light'&&p!=='dark')p='system';var d=p==='dark'||(p==='system'&&!!window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-pref',p);r.style.colorScheme=d?'dark':'light'}();</script>
+  <link rel="alternate" type="application/rss+xml" title="{{ site.name }}" href="/feed.xml">
+  <style>{% include critical.css %}</style>
+  <noscript>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/menu.css">
+  </noscript>
+  <script>{% include assets.js %}</script>
+</head>
+<body>
+  {% include menu.html %}
+  <div class="wrapper-masthead">
+    <img class="masthead-cover" data-file="images/header.jpg" alt="">
+    <div class="container">
+      <header class="masthead clearfix">
+        <a class="site-avatar" href="/" aria-label="{{ site.name }}">
+          <img data-file="images/ml.png" alt="">
+        </a>
+        <div class="site-info">
+          <h1 class="site-name"><a href="/">{{ site.name }}</a></h1>
+        </div>
+        <nav aria-label="博客导航">
+          <a href="/">Blog</a>
+          <a href="/about/">About</a>
+        </nav>
+      </header>
     </div>
-    <div id="main" role="main" class="container">
-      {{ content }}
-    </div>
-    <div class="wrapper-footer">
-      <div class="container">
-        <footer class="footer">
-          {% include svg-icons.html %}
-        </footer>
-      </div>
-    </div>
-	<script src="//malu.me/m/copyleft.js"></script>
-  <script src="//malu.me/m/closemalu.js"></script>
-  <script src="//malu.me/m/updownmalu.js"></script>
-    {% include analytics.html %}
-  </body>
+  </div>
+  <main id="main" class="container">{{ content }}</main>
+  <div class="wrapper-footer">
+    <footer class="container">
+      <a href="https://github.com/{{ site.footer-links.github }}" aria-label="GitHub"><i class="svg-icon github"></i></a>
+    </footer>
+  </div>
+  <button id="hideNav" aria-label="切换导航" aria-controls="menu2" aria-expanded="true"></button>
+  <aside id="scrollbar">
+    <button id="up" aria-label="回到顶部"></button>
+    <button id="down" aria-label="前往底部"></button>
+  </aside>
+  <script>assets.start()</script>
+</body>
 </html>

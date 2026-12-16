@@ -26,7 +26,7 @@ RS_HOST = "rs.qiniuapi.com"
 CDN_HOST = "fusion.qiniuapi.com"
 
 # 与 PHP 里新增/删除时刷新的页面一致
-HOME_KEYS = ["", "index.html"] + ["page%d" % i for i in range(2, 9)]
+HOME_KEYS = ["", "index.html"] + ["page%d" % i for i in range(2, 1 + (len([p for p in os.listdir("_posts") if p.endswith(".md")]) + 9) // 10)]
 POST_RE = re.compile(r"-\d{2}-\d{2}-(.*?)\.md$")
 
 # 对象不存在时七牛返回 612，镜像里本来就没有，不算失败
@@ -151,6 +151,10 @@ def keys_from_push(before, after):
         return with_slash_variants(HOME_KEYS)
 
     structural, paths = changed
+    # A new version is embedded in each HTML page.
+    if any(p.startswith(("static/", "_posts/", "_includes/", "_layouts/")) or p == "_config.yml" for p in paths):
+        paths += ["_posts/" + name for name in os.listdir("_posts")]
+        structural = True
     keys = []
     if structural:
         keys.extend(HOME_KEYS)

@@ -34,17 +34,13 @@ jobs:
       - name: 检出仓库
         uses: actions/checkout@v4
 
-      - name: 安装 Ruby 与 Jekyll（与 GitHub Pages 同版本线）
+      - name: 安装 Ruby 与 Jekyll
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.1"
-          bundler-cache: false
+          ruby-version: "3.4"
+          bundler-cache: true
 
-      - name: 安装 github-pages gem
-        run: gem install github-pages --no-document
-
-      - name: 构建站点
-        run: bundle exec jekyll build --destination _site 2>/dev/null || jekyll build --destination _site
+      - run: bundle exec jekyll build
 
       - name: 校验渲染结果
         run: |
