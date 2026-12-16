@@ -62,6 +62,21 @@ html #menu2{overflow:visible}
 #menu2 #inpt_search:focus,#menu2 #inpt_search:focus-visible{outline:none!important;box-shadow:none!important;border:none!important}
 #menu2 #m_search.active{border-color:#2cc4ff;box-shadow:0 0 1px #51b2e0}
 
+/* 顶层导航文字向下滚动，窄屏和减少动态效果模式保留单层文字 */
+#menu2 .tb > span.out { display: contents; }
+#menu2 .tb > span.over { display: none; }
+@media (min-width: 1183px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #menu2 .tb > span.out,
+  #menu2 .tb > span.over {
+    display: block;
+    height: 32px;
+    pointer-events: none;
+    transition: transform 100ms ease-in-out;
+  }
+  #menu2 .tb > span.out { top: 0; }
+  #menu2 .tb:hover > span { transform: translateY(32px); }
+}
+
 /* ===== 顶部导航暗黑模式（对齐 m2.malu.me/llm） ===== */
 /* 深色下把黑色渐变收束到页面底色 #16191d，硬黑阴影换成低透明度柔和阴影 */
 html[data-theme="dark"] #menu2,

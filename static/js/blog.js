@@ -1,6 +1,15 @@
 (() => {
   const byId = id => document.getElementById(id)
   const menu = byId('menu2')
+  for (const link of menu.querySelectorAll('.tb')) {
+    const label = document.createElement('span')
+    label.className = 'out'
+    label.textContent = link.textContent
+    const hoverLabel = label.cloneNode(true)
+    hoverLabel.className = 'over'
+    hoverLabel.setAttribute('aria-hidden', 'true')
+    link.replaceChildren(label, hoverLabel)
+  }
   const more = menu.querySelector('.more')
   const input = byId('inpt_search')
   const panel = byId('search_result')
