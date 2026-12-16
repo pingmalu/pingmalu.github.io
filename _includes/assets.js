@@ -32,14 +32,22 @@ const assets = (() => {
       const blob = await r.blob()
       if (!blob.size) throw Error(file)
       if (/\.(ico|png|jpe?g|gif)$/i.test(file)) {
-        const probe = new Image()
+        // Decode hidden header images in place, keeping the fallback visible on failure.
+        const probe = node.hidden ? node : new Image()
         probe.src = URL.createObjectURL(blob)
-        try { await probe.decode() } finally { URL.revokeObjectURL(probe.src) }
+        try {
+          await probe.decode()
+          return probe.src
+        } catch (error) {
+          URL.revokeObjectURL(probe.src)
+          throw error
+        }
       }
       const type = file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : blob.type
       return URL.createObjectURL(blob.slice(0, blob.size, type))
     })
-    if (node.tagName === 'LINK') node.href = url
+    if (node.hidden) node.hidden = false
+    else if (node.tagName === 'LINK') node.href = url
     else node.src = url
   }
 
@@ -59,11 +67,14 @@ const assets = (() => {
     attach('js/' + file, node).then(() => document.body.append(node))
   }
   return {
+    images(scope) {
+      document.querySelectorAll(scope + ' img[data-file]').forEach(img => attach(img.dataset.file, img))
+    },
     start() {
       script('theme.js')
       script('blog.js')
       if (this.math) script('tex-svg-full.js')
-      document.querySelectorAll('img[data-file]').forEach(img => attach(img.dataset.file, img))
+      this.images('#main')
     },
     search: () => load('search.json', async r => {
       const rows = await r.json()

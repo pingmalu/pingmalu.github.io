@@ -15,11 +15,11 @@
 <body>
   {% include menu.html %}
   <div class="wrapper-masthead">
-    <img class="masthead-cover" data-file="images/header.jpg" alt="">
+    <img class="masthead-cover" data-file="images/header.jpg" alt="" hidden>
     <div class="container">
       <header class="masthead clearfix">
         <a class="site-avatar" href="/" aria-label="{{ site.name }}">
-          <img data-file="images/ml.png" alt="">
+          <img data-file="images/ml.png" alt="" hidden>
         </a>
         <div class="site-info">
           <h1 class="site-name"><a href="/">{{ site.name }}</a></h1>
@@ -31,6 +31,7 @@
       </header>
     </div>
   </div>
+  <script>assets.images('.wrapper-masthead')</script>
   <main id="main" class="container">{{ content }}</main>
   <div class="wrapper-footer">
     <footer class="container">
