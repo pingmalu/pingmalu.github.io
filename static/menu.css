@@ -61,3 +61,74 @@ html #menu2{overflow:visible}
 /* 搜索框聚焦：去掉浏览器默认白色聚焦框，只保留外围蓝色长条圆框 */
 #menu2 #inpt_search:focus,#menu2 #inpt_search:focus-visible{outline:none!important;box-shadow:none!important;border:none!important}
 #menu2 #m_search.active{border-color:#2cc4ff;box-shadow:0 0 1px #51b2e0}
+
+/* ===== 顶部导航暗黑模式（对齐 m2.malu.me/llm） ===== */
+/* 深色下把黑色渐变收束到页面底色 #16191d，硬黑阴影换成低透明度柔和阴影 */
+html[data-theme="dark"] #menu2,
+html[data-theme="dark"] #menu2 ul li a,
+html[data-theme="dark"] #menu2 ul li a span.out {
+  background-color: #1b1e23;
+  background-image: linear-gradient(180deg, #22262d 0%, #1b1e23 55%, #171a1e 100%);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+/* 当前页选中态（.cb）与下拉子菜单：与导航栏同一套深灰色阶 */
+html[data-theme="dark"] #menu2 ul li a.cb {
+  height: 31px;
+  line-height: 29px;
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+html[data-theme="dark"] #menu2 ul li ul {
+  background-color: #1c2026;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+}
+html[data-theme="dark"] #menu2 ul li:hover ul li a {
+  color: #d7dce3;
+  background-color: #262b33;
+  background-image: none;
+}
+/* 顶层菜单悬停态：压住通用渐变，统一成同一灰色阶 */
+html[data-theme="dark"] #menu2 ul > li:hover > a,
+html[data-theme="dark"] #menu2 ul > li.navmoon > a,
+html[data-theme="dark"] #menu2 ul li a:hover {
+  color: #f2f4f7;
+  background-color: #2a3038;
+  background-image: none;
+}
+html[data-theme="dark"] #menu2 ul li:hover i {
+  border-top-color: #6dc7ec;
+}
+html[data-theme="dark"] #menu2 ul li:hover ul li a:hover {
+  color: #fff;
+  background-color: #345a78;
+}
+/* 窄屏下菜单整块展开时，条目底色与栏身保持连续 */
+html[data-theme="dark"] #menu2 ul {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+}
+@media only screen and (max-width: 1182px) {
+  html[data-theme="dark"] #menu2 ul li a span.out,
+  html[data-theme="dark"] #menu2 ul li:hover ul li a {
+    background-color: #262b33;
+    background-image: none;
+  }
+  html[data-theme="dark"] #menu2 ul li a.cb {
+    background-color: #2f3540 !important;
+    background-image: none !important;
+  }
+}
+/* 搜索面板深色化，与天梯榜一致 */
+html[data-theme="dark"] #menu2 #search_result {
+  background: #1c2026;
+  color: #e6e6e6;
+  box-shadow: 0 0 0 1px #3a3f47, 0 0 15px 5px rgba(0, 0, 0, 0.6);
+}
+html[data-theme="dark"] #menu2 #search_result .search-heading {
+  border-bottom-color: #3a3f47;
+}
+html[data-theme="dark"] #clear_search { color: #c9ced6; }
+html[data-theme="dark"] #clear_search:hover { color: #fff; background: #2a3038; }
+html[data-theme="dark"] #search_nei { scrollbar-color: #555 #1c2026; }
+html[data-theme="dark"] #menu2 #search_result a { color: #b8c9d8; }
+html[data-theme="dark"] #menu2 #search_result a:hover,
+html[data-theme="dark"] #menu2 #search_result a:focus { background: #2a3038; }
+html[data-theme="dark"] #menu2 #search_result small { color: #9ba3af; }
