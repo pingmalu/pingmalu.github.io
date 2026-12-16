@@ -70,6 +70,7 @@ plugins:
 
 # Exclude these files from your production _site
 exclude:
+    - AGENTS.md
     - Gemfile
     - Gemfile.lock
     - style.scss
