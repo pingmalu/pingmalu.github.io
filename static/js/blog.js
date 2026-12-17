@@ -128,9 +128,29 @@
     if (!byId('search_body').contains(event.target)) close()
     if (!menu.contains(event.target)) toggle(false)
   })
+  const clearButton = byId('clear_search')
+  // 搜索结果按 DOM 顺序排在关闭按钮之后，这里用键盘导航把 Tab 顺序改为：
+  // 输入框 → 第一条结果 → … → 最后一条结果 → 关闭按钮 → 输入框
+  function panelTabOrder() {
+    return [input, ...list.querySelectorAll('a'), clearButton].filter(el => el.isConnected)
+  }
+  function handlePanelTab(event) {
+    if (panel.hidden) return
+    const order = panelTabOrder()
+    const current = order.indexOf(event.target)
+    if (current < 0) return
+    const step = event.shiftKey ? -1 : 1
+    const next = order[(current + step + order.length) % order.length]
+    event.preventDefault()
+    next.focus({ preventScroll: true })
+  }
   let lastS = -Infinity
   document.addEventListener('keydown', event => {
     if (event.isComposing) return
+    if (event.key === 'Tab') {
+      handlePanelTab(event)
+      if (event.defaultPrevented) return
+    }
     if (event.key === 'Escape') {
       close(true)
       toggle(false)
