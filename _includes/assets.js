@@ -73,9 +73,9 @@ const assets = (() => {
     document.head.append(link)
     attach(file, link)
   }
-  const icon = document.createElement('link')
-  icon.rel = 'icon'
-  document.head.append(icon)
+  // Reuse the static <link rel=icon> in <head> so no duplicate/root /favicon.ico request is made.
+  const icon = document.head.querySelector('link[rel~="icon"]') || document.createElement('link')
+  if (!icon.rel) { icon.rel = 'icon'; document.head.append(icon) }
   attach('favicon.ico', icon)
   function script(file) {
     const node = document.createElement('script')
