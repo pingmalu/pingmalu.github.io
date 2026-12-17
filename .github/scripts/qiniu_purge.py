@@ -2,10 +2,12 @@
 # -*- coding: utf-8 -*-
 """根据 git push 删除七牛镜像对象，并刷新 CDN。
 
-规则对齐 m1 的 QiniuController::GithubhookAction：
-- 文章被修改：按文件名里的标题删除对象，并刷新对应 URL（带 / 与不带 /）。
-- 有文件新增、删除或重命名：额外清理首页和 page2–page8。
-- 新增或删除的文章，也会按标题清理，避免旧文章页留在镜像里。
+规则：
+- 文章被修改：按标题删除镜像对象，并刷新对应 URL（带 / 与不带 /）。
+- 有新增、删除、重命名，或改动了 static/_posts/_includes/_layouts/_config.yml：
+  删除全部文章页、首页分页和 static 对象（删除不限额），CDN 只刷新首页、分页和本次改动的文章。
+  其他页面里的旧资源版本号在 jsDelivr 上依然可用，等 CDN 缓存过期后会自动回源到新内容。
+- 刷新请求之间限速，遇到 QPS 限流退避重试；刷新额度不足时只告警不失败。
 """
 
 import base64
@@ -16,6 +18,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -31,6 +34,15 @@ POST_RE = re.compile(r"-\d{2}-\d{2}-(.*?)\.md$")
 
 # 对象不存在时七牛返回 612，镜像里本来就没有，不算失败
 DELETE_OK_CODES = {200, 612}
+
+# 七牛 CDN 默认每日 URL 刷新 500 条、目录刷新 10 个，并有单用户 QPS 限制
+REFRESH_BATCH = 50
+REFRESH_INTERVAL = 2
+QPS_RETRY_DELAYS = [5, 10, 20, 40, 60]
+MAX_REFRESH_URLS = 100
+QPS_LIMITED = 403024
+SOFT_FAIL_CODES = {QPS_LIMITED, 400034, 400035}
+GLOBAL_PREFIXES = ("static/", "_posts/", "_includes/", "_layouts/")
 
 
 def php_urlencode(text):
@@ -144,25 +156,39 @@ def with_slash_variants(keys):
     return ordered
 
 
+def static_keys():
+    keys = []
+    for root, _, files in os.walk("static"):
+        for name in files:
+            keys.append(os.path.join(root, name).replace("\\", "/"))
+    return keys
+
+
+def warn(message):
+    print("::warning::" + message)
+
+
 def keys_from_push(before, after):
+    """返回 (要删除的对象, 要刷新的页面)。"""
     changed = changed_paths(before, after)
     if changed is None:
         print("无法对比前后提交，改为清理首页和分页")
-        return with_slash_variants(HOME_KEYS)
+        keys = with_slash_variants(HOME_KEYS)
+        return keys, keys
 
     structural, paths = changed
-    # A new version is embedded in each HTML page.
-    if any(p.startswith(("static/", "_posts/", "_includes/", "_layouts/")) or p == "_config.yml" for p in paths):
-        paths += ["_posts/" + name for name in os.listdir("_posts")]
+    refresh = [title for title in (post_title(path) for path in paths) if title]
+    delete = list(refresh)
+    static = []
+    # 每个页面都嵌入资源版本号；删除对象不限额，刷新只做首页、分页和改动文章，避免超出 CDN 配额。
+    if any(p.startswith(GLOBAL_PREFIXES) or p == "_config.yml" for p in paths):
         structural = True
-    keys = []
+        delete += [title for title in (post_title(name) for name in os.listdir("_posts")) if title]
+        static = static_keys()
     if structural:
-        keys.extend(HOME_KEYS)
-    for path in paths:
-        title = post_title(path)
-        if title:
-            keys.append(title)
-    return with_slash_variants(keys)
+        refresh = HOME_KEYS + refresh
+        delete = HOME_KEYS + delete
+    return with_slash_variants(delete) + static, with_slash_variants(refresh)
 
 
 def keys_from_manual(mode, titles):
@@ -171,8 +197,10 @@ def keys_from_manual(mode, titles):
         items = [item for item in items if item]
         if not items:
             raise SystemExit("手动刷新 titles 模式需要填写文章标题")
-        return with_slash_variants(items)
-    return with_slash_variants(HOME_KEYS)
+        keys = with_slash_variants(items)
+        return keys, keys
+    keys = with_slash_variants(HOME_KEYS)
+    return keys, keys
 
 
 def cdn_urls(keys):
@@ -225,9 +253,10 @@ def delete_objects(keys, access_key, secret_key):
                 raise SystemExit("有对象删除失败，code=%s" % code)
 
 
-def refresh_cdn(urls, access_key, secret_key):
-    for group in chunked(urls, 50):
-        body = json.dumps({"urls": group}, ensure_ascii=False, separators=(",", ":"))
+def refresh_request(payload, access_key, secret_key):
+    """提交一次刷新，遇到 QPS 限流时退避重试。返回 (HTTP 状态, code, 结果)。"""
+    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    for delay in QPS_RETRY_DELAYS + [None]:
         token = sign_qbox("/v2/tune/refresh", secret_key)
         status, raw = http_json(
             "https://%s/v2/tune/refresh" % CDN_HOST,
@@ -240,15 +269,42 @@ def refresh_cdn(urls, access_key, secret_key):
         )
         print("刷新 CDN HTTP %s" % status)
         print(raw)
-        if status != 200:
-            raise SystemExit("刷新 CDN 失败")
         try:
             result = json.loads(raw)
         except json.JSONDecodeError:
-            raise SystemExit("CDN 接口返回的不是 JSON")
+            result = None
         code = result.get("code") if isinstance(result, dict) else None
-        if code not in (200, None):
-            raise SystemExit("刷新 CDN 失败，code=%s" % code)
+        if code != QPS_LIMITED or delay is None:
+            return status, code, result
+        print("触发七牛 QPS 限流，%d 秒后重试" % delay)
+        time.sleep(delay)
+
+
+def refresh_cdn(urls, access_key, secret_key):
+    if not urls:
+        return
+    if len(urls) > MAX_REFRESH_URLS:
+        print("待刷新 URL %d 条，超过 %d 条，改为刷新根目录" % (len(urls), MAX_REFRESH_URLS))
+        payloads = [{"dirs": [CDN_ORIGIN + "/"]}]
+    else:
+        payloads = [{"urls": group} for group in chunked(urls, REFRESH_BATCH)]
+    for index, payload in enumerate(payloads):
+        if index:
+            time.sleep(REFRESH_INTERVAL)
+        status, code, result = refresh_request(payload, access_key, secret_key)
+        if status == 200 and code in (200, None) and isinstance(result, dict):
+            if result.get("invalidUrls") or result.get("invalidDirs"):
+                warn("部分地址刷新无效：%s %s" % (result.get("invalidUrls"), result.get("invalidDirs")))
+            surplus = result.get("urlSurplusDay")
+            rest = sum(len(item.get("urls", [])) for item in payloads[index + 1:])
+            if isinstance(surplus, int) and rest > surplus:
+                warn("今日 URL 刷新余量 %d 条，不足剩余 %d 条，停止刷新，等待 CDN 缓存自然过期" % (surplus, rest))
+                return
+            continue
+        if code in SOFT_FAIL_CODES:
+            warn("七牛 CDN 刷新受限（code=%s），镜像对象已删除，未刷新的页面等待 CDN 缓存自然过期" % code)
+            return
+        raise SystemExit("刷新 CDN 失败，HTTP %s，code=%s" % (status, code))
 
 
 def main():
@@ -258,19 +314,19 @@ def main():
 
     event_name = os.environ.get("EVENT_NAME", "push")
     if event_name == "workflow_dispatch":
-        keys = keys_from_manual(os.environ.get("INPUT_MODE", "home"), os.environ.get("INPUT_TITLES", ""))
+        delete_keys, refresh_keys = keys_from_manual(os.environ.get("INPUT_MODE", "home"), os.environ.get("INPUT_TITLES", ""))
     else:
-        keys = keys_from_push(os.environ.get("BEFORE_SHA", ""), os.environ.get("AFTER_SHA", "HEAD"))
+        delete_keys, refresh_keys = keys_from_push(os.environ.get("BEFORE_SHA", ""), os.environ.get("AFTER_SHA", "HEAD"))
 
-    if not keys:
+    if not delete_keys:
         print("这次提交没有需要清理的页面，跳过")
         return
 
-    urls = cdn_urls(keys)
-    print("将删除 Bucket %s 中的对象：" % BUCKET)
-    for key in keys:
+    urls = cdn_urls(refresh_keys)
+    print("将删除 Bucket %s 中的 %d 个对象：" % (BUCKET, len(delete_keys)))
+    for key in delete_keys:
         print("  %s" % (key if key != "" else "(首页空 key)"))
-    print("将刷新 CDN：")
+    print("将刷新 CDN（%d 条）：" % len(urls))
     for url in urls:
         print("  %s" % url)
 
@@ -283,7 +339,7 @@ def main():
     if not access_key or not secret_key:
         raise SystemExit("缺少 GitHub Secrets：QINIU_ACCESS_KEY / QINIU_SECRET_KEY")
 
-    delete_objects(keys, access_key, secret_key)
+    delete_objects(delete_keys, access_key, secret_key)
     refresh_cdn(urls, access_key, secret_key)
     print("完成")
 
