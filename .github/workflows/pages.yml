@@ -24,6 +24,16 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - name: 检查 Pages 发布来源
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          type=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || true)
+          echo "Pages build_type=${type:-未知}"
+          if [ "$type" = "legacy" ]; then
+            echo "::error::GitHub Pages 发布来源是 Deploy from a branch，分支构建会把页面覆盖成 @master。请到 Settings → Pages → Build and deployment → Source 改为 GitHub Actions"
+            exit 1
+          fi
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.4'
@@ -37,3 +47,19 @@ jobs:
           path: _site
       - id: deploy
         uses: actions/deploy-pages@v5
+      - name: 校验线上资源版本
+        run: |
+          expected=$(grep -o "const version = '[^']*'" _site/index.html | head -1)
+          echo "期望 $expected"
+          live=''
+          for i in $(seq 1 12); do
+            live=$(curl -fsS "${{ steps.deploy.outputs.page_url }}?v=${GITHUB_RUN_ID}-$i" | grep -o "const version = '[^']*'" | head -1 || true)
+            if [ "$live" = "$expected" ]; then
+              echo "线上已是 $live"
+              exit 0
+            fi
+            echo "第 $i 次：线上为 ${live:-未知}，15 秒后重试"
+            sleep 15
+          done
+          echo "::error::线上页面仍为 ${live:-未知}，不是 $expected。请到 Settings → Pages → Build and deployment → Source 改为 GitHub Actions"
+          exit 1
