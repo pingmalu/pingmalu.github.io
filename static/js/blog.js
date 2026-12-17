@@ -23,12 +23,41 @@
     if (event.key === 'Enter' || event.key === ' ') more.click()
   }
   const hideNav = byId('hideNav')
+  const root = document.documentElement
+  const NAV_HIDDEN_KEY = 'blog-nav-hidden'
+  let navHidden = false
+  try { navHidden = localStorage.getItem(NAV_HIDDEN_KEY) === '1' } catch {}
+  // 顶部导航与底部信息栏共用一个隐藏态：与 cdn.malu.me/cpu 的 bm-nav-hidden 一致
+  function setNavHidden(hidden) {
+    navHidden = hidden
+    root.classList.toggle('bm-nav-hidden', hidden)
+    hideNav.setAttribute('aria-expanded', String(!hidden))
+    hideNav.setAttribute('aria-label', hidden ? '显示导航' : '隐藏导航')
+    try { localStorage.setItem(NAV_HIDDEN_KEY, hidden ? '1' : '0') } catch {}
+  }
+  setNavHidden(navHidden)
   hideNav.onclick = () => {
     close()
     toggle(false)
-    menu.hidden = !menu.hidden
-    hideNav.setAttribute('aria-expanded', !menu.hidden)
+    setNavHidden(!navHidden)
   }
+
+  // 上下滚动自动隐藏：向下超过 200px 收起导航和底栏，回到顶部或向上滚一段后恢复
+  // 规则与 cdn.malu.me/cpu 的 closemalu.js 保持一致
+  let upTicks = 0
+  window.addEventListener('wheel', event => {
+    const delta = typeof event.deltaY === 'number' && event.deltaY !== 0
+      ? -event.deltaY
+      : event.wheelDelta || (event.detail ? (event.detail < 0 ? 1 : -1) : 0)
+    const top = window.scrollY || root.scrollTop || document.body.scrollTop || 0
+    if (delta < 0) {
+      if (!navHidden && top > 200) setNavHidden(true)
+      upTicks = 0
+    } else if (delta > 0) {
+      upTicks++
+      if (navHidden && (upTicks > 40 || top <= 0)) setNavHidden(false)
+    }
+  }, { passive: true })
   const scrollbar = byId('scrollbar')
   let hoverTimer, animation
   function stopScroll() {
@@ -165,7 +194,7 @@
     }
     if (event.timeStamp - lastS <= 300) {
       event.preventDefault()
-      if (menu.hidden) hideNav.click()
+      if (navHidden) hideNav.click()
       input.focus({ preventScroll: true })
       lastS = -Infinity
     } else lastS = event.timeStamp

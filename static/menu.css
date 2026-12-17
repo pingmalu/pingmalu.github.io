@@ -147,3 +147,9 @@ html[data-theme="dark"] #menu2 #search_result a { color: #b8c9d8; }
 html[data-theme="dark"] #menu2 #search_result a:hover,
 html[data-theme="dark"] #menu2 #search_result a:focus { background: #2a3038; }
 html[data-theme="dark"] #menu2 #search_result small { color: #9ba3af; }
+
+/* ===== 底部信息栏：与顶部导航同一套显隐（对齐天梯榜） ===== */
+/* 关闭按钮 / 滚动隐藏时，导航和底栏一起滑出；恢复时一起滑入。 */
+#menu2, #malukepfoot { transition: transform .1s linear; }
+html.bm-nav-hidden #menu2 { transform: translate3d(0, -40px, 0); }
+html.bm-nav-hidden #malukepfoot { transform: translate3d(0, calc(100% + 8px), 0); }
