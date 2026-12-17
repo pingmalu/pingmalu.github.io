@@ -4,23 +4,38 @@ const assets = (() => {
   const mirrors = ['cdn.jsdmirror.com', 'quantil.jsdelivr.net', 'cdn.jsdelivr.net',
     'fastly.jsdelivr.net', 'cdn.osyb.cn', 'gcore.jsdelivr.net', 'cdn.jsdmirror.cn']
   const integrity = {{ site.integrity | jsonify }} || {}
-  const roots = local ? [] : mirrors.map(host =>
+  let saved
+  try { saved = sessionStorage.getItem('cdn-mirror') } catch (error) {}
+  // Start from the mirror that last worked in this tab, then keep the listed order.
+  const first = Math.max(0, mirrors.indexOf(saved))
+  const roots = local ? [] : mirrors.slice(first).concat(mirrors.slice(0, first)).map(host =>
     'https://' + host + '/gh/pingmalu/pingmalu.github.io@' + version + '/static/')
   roots.push('/static/')
+  const failed = new Set()
 
   async function load(file, decode) {
     for (const root of roots) {
+      const fallback = root === '/static/'
+      if (failed.has(root)) continue
       const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), root === '/static/' ? 20000 : 4500)
+      // Wait briefly for headers, then allow time for large bodies such as MathJax.
+      let timer = setTimeout(() => controller.abort(), fallback ? 20000 : 4500)
       try {
         const response = await fetch(root + file, {
           integrity: local ? "" : integrity[file] || "",
           signal: controller.signal, cache: local ? 'no-store' : 'default'
         })
+        clearTimeout(timer)
+        timer = setTimeout(() => controller.abort(), 30000)
         if (!response.ok || /text\/html/i.test(response.headers.get('Content-Type'))) throw Error(file)
-        return await decode(response)
+        const result = await decode(response)
+        if (!fallback) {
+          try { sessionStorage.setItem('cdn-mirror', root.split('/')[2]) } catch (error) {}
+        }
+        return result
       } catch (error) {
-        if (root === '/static/') throw error
+        if (fallback) throw error
+        failed.add(root)
       } finally {
         clearTimeout(timer)
       }
