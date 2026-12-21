@@ -1,17 +1,38 @@
 (function () {
   var KEY = 'lab-theme';
+  var COOKIE_DOMAIN = /(?:^|\.)malu\.me$/i.test(location.hostname) ? '; domain=.malu.me' : '';
   var MOON_SVG = '<svg class="lab-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
   var SUN_SVG = '<svg class="lab-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
 
   var mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   var resolved = resolve();
 
+  function readCookie() {
+    try {
+      var m = document.cookie.match(/(?:^|;\s*)lab-theme=(light|dark)(?:;|$)/);
+      return m ? m[1] : null;
+    } catch (e) {}
+    return null;
+  }
+
+  function writeCookie(val) {
+    try {
+      document.cookie = KEY + '=' + val + '; path=/; max-age=31536000; SameSite=Lax' + COOKIE_DOMAIN;
+    } catch (e) {}
+  }
+
   function getSaved() {
+    var c = readCookie();
+    if (c) return c;
     var p;
     try {
       p = localStorage.getItem(KEY);
     } catch (e) {}
-    return p === 'light' || p === 'dark' ? p : null;
+    if (p === 'light' || p === 'dark') {
+      writeCookie(p);
+      return p;
+    }
+    return null;
   }
 
   function resolve() {
@@ -72,6 +93,7 @@
 
   function setTheme(next) {
     var target = next === 'dark' ? 'dark' : 'light';
+    writeCookie(target);
     try {
       localStorage.setItem(KEY, target);
     } catch (e) {}
@@ -150,10 +172,22 @@
     }
   }
 
+  function syncFromStorage() {
+    var next = resolve();
+    if (next !== resolved) {
+      apply(next);
+    }
+  }
+
   window.addEventListener('storage', function (e) {
     if (!e || e.key === KEY || e.key === null) {
       apply(resolve());
     }
+  });
+
+  window.addEventListener('focus', syncFromStorage);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') syncFromStorage();
   });
 
   if (document.readyState === 'loading') {

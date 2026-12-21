@@ -4,7 +4,7 @@
   {% include meta.html %}
   <title>{% if page.title %}{{ page.title | escape }} – {% endif %}{{ site.name }}</title>
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
-  <script>!function(){var p;try{p=localStorage.getItem('lab-theme')}catch(e){}if(p!=='light'&&p!=='dark')p='system';var d=p==='dark'||(p==='system'&&!!window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-pref',p);r.style.colorScheme=d?'dark':'light'}();</script>
+  <script>!function(){var p;try{var m=document.cookie.match(/(?:^|;\s*)lab-theme=(light|dark)(?:;|$)/);p=m?m[1]:localStorage.getItem('lab-theme')}catch(e){}if(p!=='light'&&p!=='dark')p='system';var d=p==='dark'||(p==='system'&&!!window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-pref',p);r.style.colorScheme=d?'dark':'light'}();</script>
   <link rel="alternate" type="application/rss+xml" title="{{ site.name }}" href="/feed.xml">
   <style>{% include critical.css %}</style>
   <noscript>
