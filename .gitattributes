@@ -3,3 +3,4 @@
 *.sh text eol=lf
 static/**/*.js text eol=lf
 static/*.css text eol=lf
+static/cmq/** -text

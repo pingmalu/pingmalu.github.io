@@ -1,8 +1,7 @@
 const assets = (() => {
   const version = '{{ site.asset_version | default: "master" }}'
   const local = /^(localhost|.*\.localhost|127\..*|\[::1\]|0\.0\.0\.0|10\..*|192\.168\..*|172\.(1[6-9]|2\d|3[01])\..*)$/.test(location.hostname)
-  const mirrors = ['cdn.jsdmirror.com', 'quantil.jsdelivr.net', 'cdn.jsdelivr.net',
-    'fastly.jsdelivr.net', 'cdn.osyb.cn', 'gcore.jsdelivr.net', 'cdn.jsdmirror.cn']
+  const mirrors = {{ site.data.cdn_mirrors | jsonify }}
   const integrity = {{ site.integrity | jsonify }} || {}
   let saved
   try { saved = sessionStorage.getItem('cdn-mirror') } catch (error) {}

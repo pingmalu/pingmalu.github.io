@@ -161,6 +161,8 @@ def static_keys():
     for root, _, files in os.walk("static"):
         for name in files:
             keys.append(os.path.join(root, name).replace("\\", "/"))
+    if "static/cmq/release.json" in keys:
+        keys.append("static/cmq/latest.json")
     return keys
 
 
@@ -177,6 +179,10 @@ def keys_from_push(before, after):
         return keys, keys
 
     structural, paths = changed
+    # CMQ 的文件不用写入博客文章。更新安装包时仅清理对应镜像与清单。
+    if paths and all(p.startswith("static/cmq/") for p in paths):
+        cmq = list(dict.fromkeys(paths + ["static/cmq/latest.json"]))
+        return cmq, cmq
     refresh = [title for title in (post_title(path) for path in paths) if title]
     delete = list(refresh)
     static = []
@@ -188,7 +194,9 @@ def keys_from_push(before, after):
     if structural:
         refresh = HOME_KEYS + refresh
         delete = HOME_KEYS + delete
-    return with_slash_variants(delete) + static, with_slash_variants(refresh)
+    # latest.json 为 Pages 生成的文件。合并推送也可能只看到最后一篇文章。
+    cmq = [key for key in static if key.startswith("static/cmq/")]
+    return with_slash_variants(delete) + static, with_slash_variants(refresh) + cmq
 
 
 def keys_from_manual(mode, titles):
@@ -206,6 +214,9 @@ def keys_from_manual(mode, titles):
 def cdn_urls(keys):
     urls = []
     for key in keys:
+        if key.startswith("static/cmq/"):
+            urls.extend([scheme + "://git.malu.me/" + key for scheme in ("https", "http")])
+            continue
         if key.endswith("/"):
             urls.append(CDN_ORIGIN + "/" + php_urlencode(key[:-1]) + "/")
         else:

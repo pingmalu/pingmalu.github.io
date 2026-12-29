@@ -63,3 +63,19 @@ test -n "$tag"
 echo "asset_version: '$tag'" > "$tmp/version.yml"
 bundle exec jekyll build --config "_config.yml,$tmp/version.yml"
 git show "$tag:static/search.json" | cmp - _site/static/search.json
+if [[ -f static/cmq/release.json ]]; then
+  # 普通博文更新不改变 CMQ 下载 URL。取包含同一发布清单的首个静态标签。
+  asset_tag=$tag
+  source=$(git log -1 --format=%H -- static/cmq/release.json)
+  while read -r candidate; do
+    [[ $candidate =~ ^[0-9]{8}(-[0-9]+)?$ ]] || continue
+    if [[ $(git rev-parse "$candidate^" 2>/dev/null || true) == "$source" ]] &&
+       git diff --quiet "$candidate" HEAD -- static/cmq; then
+      asset_tag=$candidate
+      break
+    fi
+  done < <(git tag --sort=-version:refname)
+  git diff --exit-code "$asset_tag" HEAD -- static/cmq
+  python3 .github/scripts/cmq_cdn.py "$asset_tag" --publish
+  test -s _site/static/cmq/latest.json
+fi
